@@ -45,6 +45,14 @@ const $ = id => document.getElementById(id);
 const number = v => v == null ? '—' : v.toFixed(1);
 const localTime = t => new Intl.DateTimeFormat('zh-CN',{timeZone:state.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(t*1000));
 const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function duration(seconds){
+ const value=Math.max(0,Math.floor(seconds));
+ for(const [unit,size,nextUnit,nextSize] of [['天',86400,'小时',3600],['小时',3600,'分钟',60],['分钟',60,'秒',1]]){
+  if(value>=size){const remainder=Math.floor(value%size/nextSize);return Math.floor(value/size)+unit+(remainder?' '+remainder+nextUnit:'')}
+ }
+ return value+'秒';
+}
+const latestActivity = session => Math.max(session.request_started||0,Date.parse(session.last_sample_at||'')/1000||0);
 function selectedRows(){
  const since = Number($('range').value) ? state.now-Number($('range').value)*60 : -Infinity;
  return state.requests.filter(r => Date.parse(r.finished_at)/1000>=since && (!$('model').value || r.model===$('model').value) && (!$('session').value || r.thread_id===$('session').value));
@@ -66,12 +74,12 @@ function render(){
  $('session-errors').hidden=!state.errors.length;
  $('session-errors-summary').textContent='会话读取异常 · '+state.errors.length+' 条';
  $('session-errors-list').replaceChildren(...state.errors.map(message=>{const item=document.createElement('li');item.textContent=message;return item}));
- const matching=state.sessions.filter(s=>(!$('model').value||s.model===$('model').value)&&(!$('session').value||s.thread_id===$('session').value));
+ const matching=state.sessions.filter(s=>(!$('model').value||s.model===$('model').value)&&(!$('session').value||s.thread_id===$('session').value)).sort((a,b)=>latestActivity(b)-latestActivity(a));
  $('sessions').innerHTML=matching.length ? matching.map(s=>{
   const age=s.last_sample_at ? Math.max(0,Math.round(state.now-Date.parse(s.last_sample_at)/1000)) : null;
-  const label=s.status+(s.elapsed_seconds!=null ? ' · '+Math.round(s.elapsed_seconds)+'s' : '');
+  const label=s.status+(s.elapsed_seconds!=null ? ' · '+duration(s.elapsed_seconds) : '');
   const statusClass=s.status==='空闲'?'idle':s.status==='工具执行'?'tool':'';
-  return `<tr><td><div class="session-title" title="${esc(s.thread_id)}">${esc(s.title)}</div><div class="model">${esc(s.model)} / ${esc(s.effort)}</div></td><td><span class="status ${statusClass}">${esc(label)}</span></td><td><span class="speed">${number(s.last_request_tps)}</span><div class="age">${age!=null?age+' 秒前':'等待请求完成'}</div></td><td class="speed">${number(s.recent_request_tps)}</td><td>${number(s.window_tps)}</td><td>${s.request_count}</td></tr>`;
+  return `<tr><td><div class="session-title" title="${esc(s.thread_id)}">${esc(s.title)}</div><div class="model">${esc(s.model)} / ${esc(s.effort)}</div></td><td><span class="status ${statusClass}">${esc(label)}</span></td><td><span class="speed">${number(s.last_request_tps)}</span><div class="age">${age!=null?duration(age)+'前':'等待请求完成'}</div></td><td class="speed">${number(s.recent_request_tps)}</td><td>${number(s.window_tps)}</td><td>${s.request_count}</td></tr>`;
  }).join('') : '<tr><td colspan="6" class="empty">等待会话产生模型请求</td></tr>';
  draw(rows);
 }
