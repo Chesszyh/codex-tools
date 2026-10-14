@@ -92,6 +92,9 @@ def main():
         config = plistlib.loads(path.read_bytes())
         if config.get('Label') != label:
             raise ValueError(f'Unexpected service label in {path}')
+        if label == 'codex-cache-miss-notifier':
+            # Keep launchd independent of Homebrew and shell environment changes.
+            config['ProgramArguments'][0] = '/usr/bin/python3'
         for argument in (config['ProgramArguments'][0], config['ProgramArguments'][-1]):
             if not Path(argument).is_file():
                 raise FileNotFoundError(argument)

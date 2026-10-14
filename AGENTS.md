@@ -70,4 +70,8 @@ python3 codex-speed-monitor/tests/check_app_services.py
 
 共同入口是 `codex-speed-monitor/install_app_services.py`，平台安装步骤以仓库 README 为准。只有任务包含部署、安装或重启时才修改用户服务配置。
 
+macOS 缓存提醒使用 `/usr/bin/python3`。Homebrew 或虚拟环境中的 Python 命令链接可能随升级、卸载或环境清理失效；不要把交互式终端中的 `python3` 路径直接写进该服务。部署前检查 `ProgramArguments` 的解释器确实存在、可执行，并用它运行通知脚本的 `--help`。共同安装器会刷新缓存提醒的解释器路径；其他服务的解释器应分别核实。
+
+安装命令成功不代表服务健康。部署后用 `launchctl print` 检查运行状态和 PID，并在临时会话目录验证缓存命中后归零能够触发提醒。出现 `spawn failed` 或退出码 `78` 时，先检查解释器和脚本路径，不能仅反复重启。
+
 部署完成后检查启停监听器、缓存提醒和速度检测的实际状态，确认缓存监听进程与速度图表可用，并保留采样数据。手动暂停缓存提醒的行为应继续有效。

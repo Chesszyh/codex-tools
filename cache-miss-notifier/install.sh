@@ -8,9 +8,10 @@ if [[ $(uname -s) == Darwin ]]; then
   agent_dir="$HOME/Library/LaunchAgents"
   agent_file="$agent_dir/$unit.plist"
   domain="gui/$(id -u)"
-  python=$(command -v python3)
+  # Keep launchd independent of Homebrew and shell environment changes.
+  python=/usr/bin/python3
   install -d "$agent_dir"
-  python3 - "$agent_file" "$python" "$source_dir/cache_miss_notifier.py" <<'PY'
+  "$python" - "$agent_file" "$python" "$source_dir/cache_miss_notifier.py" <<'PY'
 import plistlib
 import sys
 

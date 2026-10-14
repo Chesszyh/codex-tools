@@ -104,6 +104,8 @@ python3 ~/.codex/tools/codex-speed-monitor/install_app_services.py
 
 更新仓库后通常只需重新运行共同安装器。单独重新运行缓存提醒的 `install.sh` 会恢复该工具的常驻启动配置，之后再运行共同安装器即可恢复随 App 启停。
 
+缓存提醒的两个安装入口均使用系统 `/usr/bin/python3`；共同安装器会替换旧配置中的解释器路径。部署前用该解释器运行 `cache-miss-notifier/cache_miss_notifier.py --help`，确认脚本可加载。安装完成后按[查看服务状态](#查看服务状态)核实三个服务；若缓存提醒显示 `spawn failed` 或退出码 `78`，先核对其 LaunchAgent 中 `ProgramArguments` 的解释器和脚本路径是否仍然存在。
+
 ## 本机配置与数据
 
 以下内容各自保留在运行它的机器上：
