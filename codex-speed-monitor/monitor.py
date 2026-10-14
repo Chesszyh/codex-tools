@@ -401,7 +401,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="监测本机 Codex 会话的请求平均输出速度，保存数据和图表。")
     p.add_argument("--codex-home", type=Path, default=Path.home()/".codex", help="Codex 日志目录")
     p.add_argument("--output", type=Path, default=ROOT/"data", help="数据和图表保存目录")
-    p.add_argument("--interval", type=float, default=2, help="采样间隔秒数（默认 2）")
+    p.add_argument("--interval", type=float, default=1, help="采样间隔秒数（默认 1）")
     p.add_argument("--lookback-minutes", type=float, default=120, help="启动时回填最近多少分钟（默认 120）")
     p.add_argument("--timezone", default="Asia/Shanghai", help="图表显示时区（默认 Asia/Shanghai）")
     p.add_argument("--port", type=int, default=8766, help="本地网页端口（默认 8766）")
