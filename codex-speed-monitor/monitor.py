@@ -19,6 +19,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+import retention
+
 
 ROOT = Path(__file__).resolve().parent
 COLORS = ["#2563eb", "#dc6b25", "#169b83", "#a855b5", "#c94768", "#64748b", "#b49419", "#0891b2"]
@@ -194,6 +196,18 @@ class Store:
             window_tps REAL)""")
         self.con.commit()
 
+        retention.prepare(self.con)
+        self.raw_cutoff = None
+        self.last_maintenance = None
+
+    def maintain(self, now: float) -> dict | None:
+        self.raw_cutoff = retention.cutoff_stamp(now)
+        if self.last_maintenance is not None and now - self.last_maintenance < retention.MAINTENANCE_SECONDS:
+            return None
+        result = retention.maintain(self.con, self.directory, now)
+        self.last_maintenance = now
+        return result
+
     def add(self, rows: list[dict]) -> int:
         count = self.con.total_changes
         assignments = ','.join(f'{k}=excluded.{k}' for k in FIELDS if k not in ('thread_id','start_log_id'))
@@ -201,12 +215,14 @@ class Store:
                              ON CONFLICT(thread_id,start_log_id) DO UPDATE SET {assignments}
                              WHERE requests.duration_seconds<>excluded.duration_seconds
                                 OR requests.output_tokens<>excluded.output_tokens""",
-                             [tuple(row[k] for k in FIELDS) for row in rows])
+                             [tuple(row[k] for k in FIELDS) for row in rows
+                              if self.raw_cutoff is None or row['finished_at'] >= self.raw_cutoff])
         self.con.commit()
         return self.con.total_changes - count
 
     def history(self) -> list[dict]:
-        return [dict(r) for r in self.con.execute("SELECT * FROM requests ORDER BY finished_at")]
+        return [dict(r) for r in self.con.execute(
+            "SELECT * FROM requests WHERE finished_at >= ? ORDER BY finished_at", (self.raw_cutoff or '',))]
 
     def refresh_titles(self, sessions: dict[str, Session]) -> None:
         self.con.executemany("UPDATE requests SET title=? WHERE thread_id=? AND title<>?",
@@ -214,8 +230,6 @@ class Store:
         self.con.commit()
 
     def observe(self, state: dict) -> None:
-        fields = ["observed_at", "thread_id", "status", "request_started_at", "elapsed_seconds",
-                  "last_request_tps", "recent_request_tps", "window_tps"]
         rows = []
         for session in state["sessions"]:
             rows.append([stamp(state["now"]), session["thread_id"], session["status"],
@@ -224,16 +238,9 @@ class Store:
                          session["recent_request_tps"], session["window_tps"]])
         self.con.executemany("INSERT INTO observations VALUES (?,?,?,?,?,?,?,?)", rows)
         self.con.commit()
-        path = self.directory / "observations.csv"
-        header = not path.exists()
-        with path.open("a", newline="", encoding="utf-8") as stream:
-            writer = csv.writer(stream)
-            if header:
-                writer.writerow(fields)
-            writer.writerows(rows)
 
     def export(self, state: dict) -> None:
-        rows = [dict(r) for r in self.con.execute("SELECT * FROM requests ORDER BY finished_at")]
+        rows = self.history()
         with (self.directory / "requests.csv").open("w", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(stream, fieldnames=FIELDS)
             writer.writeheader()
@@ -270,6 +277,7 @@ class Monitor:
 
     def poll(self) -> dict:
         errors = []
+        self.store.maintain(time.time())
         self.discover()
         for row in self.logs_db.execute("""SELECT id,ts,ts_nanos,thread_id,feedback_log_body FROM logs
                                            WHERE id > ? ORDER BY id""", (self.cursor,)):
