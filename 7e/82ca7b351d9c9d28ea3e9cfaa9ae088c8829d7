@@ -1,0 +1,25 @@
+codex-speed-monitor/README.md
+  s_35905d5ba925a9::t_9144a59916afd3 9,64-68,74-79
+codex-speed-monitor/retention.py
+  s_35905d5ba925a9::t_b1ebdd3eaee5c1 1-86
+codex-speed-monitor/monitor.py
+  s_35905d5ba925a9::t_b1ebdd3eaee5c1 22-23,199-210,218-219,224-225,243,280
+codex-speed-monitor/test_retention.py
+  s_35905d5ba925a9::t_9144a59916afd3 1-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e82ca7b351d9c9d28ea3e9cfaa9ae088c8829d7",
+  "prompts": {},
+  "sessions": {
+    "s_35905d5ba925a9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1641a-f2e2-7682-9332-31311c8dcc58",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
