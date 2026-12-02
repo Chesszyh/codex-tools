@@ -1,0 +1,19 @@
+unlock-codex-thread
+  s_be93c2ababf6ea::t_a972dddf731a74 1-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2514df13162ad8c6b864d553ddcf5b823f89958",
+  "prompts": {},
+  "sessions": {
+    "s_be93c2ababf6ea": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23657-86f2-73a1-96ba-5136c07bf429",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
