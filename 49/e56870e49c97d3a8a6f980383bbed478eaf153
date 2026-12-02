@@ -1,0 +1,19 @@
+README.md
+  s_ed64de2f357bd0::t_3fd81d3d0f50ae 153,156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "49e56870e49c97d3a8a6f980383bbed478eaf153",
+  "prompts": {},
+  "sessions": {
+    "s_ed64de2f357bd0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23127-e4e1-73f3-a046-6ec245d9599d",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
