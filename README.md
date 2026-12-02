@@ -150,10 +150,10 @@ launchctl print gui/$(id -u)/xyz.chesszyh.chatgpt-monitor-services
 
 ## 使用 babel-trans
 
-将 [babel-trans](babel-trans) 放到 PATH 中，安装 BabelDOC 和其 Python 依赖。已验证的组合是 BabelDOC 0.6.4 与 bitstring 4.4.0：
+将 [babel-trans](babel-trans) 放到 PATH 中，安装 BabelDOC 和其 Python 依赖。以下命令安装 BabelDOC 0.8.1：
 
 ```bash
-uv tool install --python 3.12 --with 'bitstring==4.4.0' 'babeldoc==0.6.4'
+uv tool install --python 3.12 'babeldoc==0.8.1'
 ```
 
 在本机创建 `~/.config/babel-trans/defaults.json`，权限设为 `600`。将下面的示例值换成实际配置，再运行 `babel-trans "example.pdf"`。双语 PDF 写在原件旁。
