@@ -7,6 +7,7 @@
 | [输出速度检测](codex-speed-monitor/README.md) | 记录各会话的请求平均输出速度，绘图并导出数据 | Linux、macOS |
 | [缓存提醒](cache-miss-notifier/README.md) | 在提示词缓存未命中或大比例命中时发送桌面通知 | Linux、macOS |
 | [共享后台维护](codex-daemon-maintenance/README.md) | 空闲时定期更新 Codex CLI 并同步共享后台版本 | Linux、macOS |
+| [`babel-trans`](babel-trans) | 使用本机配置的 OpenAI 兼容接口生成中英双语 PDF | Python 3 与 BabelDOC |
 | [`codex-skills-mode`](codex-skills-mode) | 在原技能配置与禁用用户技能的极简模式之间切换 | Linux、macOS；Python 3.11+ |
 
 ## 快速开始
@@ -146,3 +147,21 @@ launchctl print gui/$(id -u)/xyz.chesszyh.chatgpt-monitor-services
 ## 许可证
 
 [MIT](LICENSE)。
+
+## 使用 babel-trans
+
+将 [babel-trans](babel-trans) 放到 PATH 中，安装 BabelDOC 和其 Python 依赖。已验证的组合是 BabelDOC 0.6.4 与 bitstring 4.4.0：
+
+```bash
+uv tool install --python 3.12 --with 'bitstring==4.4.0' 'babeldoc==0.6.4'
+```
+
+在本机创建 `~/.config/babel-trans/defaults.json`，权限设为 `600`。将下面的示例值换成实际配置，再运行 `babel-trans "example.pdf"`。双语 PDF 写在原件旁。
+
+```json
+{
+  "model": "gpt-6-luna",
+  "base_url": "http://localhost:8317/v1",
+  "api_key": "YOUR_API_KEY"
+}
+```
