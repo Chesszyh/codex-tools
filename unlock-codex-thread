@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+import argparse
+import fcntl
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+import uuid
+
+
+LOCK_NAME = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.lock"
+)
+
+
+def lock_is_free(path):
+    try:
+        stream = path.open("rb")
+    except FileNotFoundError:
+        return True
+    with stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+    return True
+
+
+def open_writer_files(directory):
+    result = subprocess.run(
+        ["/usr/sbin/lsof", "-nP", "-a", "-u", str(os.getuid()), "-Fpcn", "+d", str(directory)],
+        capture_output=True, text=True, timeout=5,
+    )
+    if result.stderr or result.returncode not in (0, 1):
+        raise RuntimeError(f"读取持锁进程失败（lsof）{result.stderr.strip()}")
+    processes = {}
+    pid = None
+    for line in result.stdout.splitlines():
+        if line.startswith("p"):
+            pid = int(line[1:])
+        elif line.startswith("c"):
+            processes[pid] = (line[1:], set())
+        elif line.startswith("n") and pid in processes:
+            path = Path(line[1:])
+            if path.parent == directory and LOCK_NAME.fullmatch(path.name):
+                processes[pid][1].add(path)
+    return processes
+
+
+def process_info(pid, field):
+    return subprocess.run(
+        ["/bin/ps", "-p", str(pid), "-o", f"{field}="],
+        capture_output=True, text=True, timeout=5,
+    ).stdout.strip()
+
+
+def is_calling_process(pid):
+    ancestor = os.getppid()
+    while ancestor > 1:
+        if ancestor == pid:
+            return True
+        parent = process_info(ancestor, "ppid")
+        if not parent:
+            break
+        ancestor = int(parent)
+    return False
+
+
+def unlock(thread_id, stop_shared):
+    directory = (Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+                 .expanduser() / "thread-writer-locks").resolve()
+    path = directory / f"{thread_id}.lock"
+    if lock_is_free(path):
+        print(f"{thread_id} 当前无写入锁。")
+        return
+    if os.environ.get("CODEX_THREAD_ID", "").lower() == thread_id:
+        raise RuntimeError("请从独立终端运行此命令，当前会话本身正持有写入锁。")
+
+    processes = open_writer_files(directory)
+    candidates = [(pid, command) for pid, (command, paths) in processes.items() if path in paths]
+    if len(candidates) != 1 or candidates[0][1] not in {"codex", "codex-app-server"}:
+        if lock_is_free(path):
+            print(f"{thread_id} 写入锁已释放。")
+            return
+        raise RuntimeError("无法唯一确认本机的 Codex 持锁进程。")
+
+    pid, command = candidates[0]
+    started = process_info(pid, "lstart")
+    if is_calling_process(pid):
+        raise RuntimeError(f"Codex 进程 {pid} 正在运行本命令，请改用独立终端。")
+    if lock_is_free(path):
+        print(f"{thread_id} 写入锁已释放。")
+        return
+
+    # Recheck ownership and scope immediately before signaling.
+    processes = open_writer_files(directory)
+    if (not started or process_info(pid, "lstart") != started
+            or processes.get(pid, (None, set()))[0] != command
+            or [owner for owner, (_, paths) in processes.items() if path in paths] != [pid]):
+        if lock_is_free(path):
+            print(f"{thread_id} 写入锁已释放。")
+            return
+        raise RuntimeError("持锁进程发生变化，请重试。")
+
+    others = sorted(item.stem for item in processes[pid][1] - {path})
+    if others:
+        print(f"Codex 进程 {pid} 同时打开了 {len(others)} 个其他会话\n"
+              + "\n".join(f"  {item}" for item in others), file=sys.stderr)
+        if not stop_shared:
+            raise RuntimeError(
+                f"停止该进程会断开上述会话。若要继续，请从独立终端运行\n"
+                f"  unlock-codex-thread --stop-shared {thread_id}"
+            )
+
+    print(f"正在请求 Codex 进程 {pid} 退出，等待写入锁释放。", file=sys.stderr)
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    deadline = time.monotonic() + 15
+    while not lock_is_free(path):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("15 秒内未观察到写入锁释放，进程可能仍在处理退出。")
+        time.sleep(0.15)
+    print(f"{thread_id} 写入锁已释放。")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="释放本机 Codex 会话的写入锁。")
+    parser.add_argument("thread_id", metavar="thread-id", help="Codex 会话 UUID")
+    parser.add_argument("--stop-shared", action="store_true",
+                        help="允许停止同时打开其他会话的 Codex 进程")
+    args = parser.parse_args()
+    try:
+        thread_id = str(uuid.UUID(args.thread_id))
+        if args.thread_id.lower() != thread_id:
+            raise ValueError
+    except ValueError:
+        parser.error("thread-id 必须是带连字符的 UUID。")
+    try:
+        unlock(thread_id, args.stop_shared)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f"{parser.prog}: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
