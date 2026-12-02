@@ -1,0 +1,21 @@
+README.md
+  s_ed64de2f357bd0::t_31c70314d766a4 10,150-167
+babel-trans
+  s_ed64de2f357bd0::t_208f6e7d0d8c87 1-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7f64e7786625f46ec52303b9d2cfb84b8a947260",
+  "prompts": {},
+  "sessions": {
+    "s_ed64de2f357bd0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23127-e4e1-73f3-a046-6ec245d9599d",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
